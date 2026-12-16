@@ -24,7 +24,7 @@ function spaFallback(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/Comparador-Renda-Fixa/',
+  base: '/Utilitarios-Financeiros/',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))

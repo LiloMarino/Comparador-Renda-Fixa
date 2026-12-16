@@ -4,7 +4,7 @@ This file provides guidance to AI agents when working with code in this reposito
 
 ## Project
 
-Frontend-only React + TypeScript + Vite SPA. No backend, no HTTP layer. All computation happens client-side. Deployed to GitHub Pages at base path `/Comparador-Renda-Fixa/` (see [vite.config.ts](vite.config.ts)).
+Frontend-only React + TypeScript + Vite SPA. No backend, no HTTP layer. All computation happens client-side. Deployed to GitHub Pages at base path `/Utilitarios-Financeiros/` (see [vite.config.ts](vite.config.ts)).
 
 React Compiler is enabled via `@rolldown/plugin-babel` + `babel-plugin-react-compiler` — do not manually memoize (`useMemo`/`useCallback`/`React.memo`) unless profiling shows a need; the compiler handles it.
 
