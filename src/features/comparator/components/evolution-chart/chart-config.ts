@@ -24,3 +24,15 @@ export function formatTooltipDate(iso: string): string {
 export function formatChartCurrency(value: number): string {
   return formatCurrency(value);
 }
+
+const compactCurrency = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** "R$ 10,5 mil" no eixo, para sobrar largura para as linhas. */
+export function formatAxisCurrency(value: number): string {
+  return compactCurrency.format(value);
+}

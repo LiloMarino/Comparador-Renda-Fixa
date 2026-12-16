@@ -1,4 +1,4 @@
-import { addMonths, formatISO, isBefore, isEqual } from "date-fns";
+import { addDays, differenceInCalendarDays, formatISO, startOfDay } from "date-fns";
 import type { AssetWithId } from "@/features/comparator/schemas/asset-schema";
 import { computeAssetValueAt } from "@/features/comparator/lib/calculations";
 import { pickColor } from "./chart-config";
@@ -6,19 +6,22 @@ import { pickColor } from "./chart-config";
 export type ChartMode = "gross" | "net";
 export type Metric = "amount" | "yield";
 
-export type ChartPoint = { date: string } & Record<string, number | string>;
+/** O valor de cada ativo no dia, ou nulo antes da aplicação dele. */
+export type ChartPoint = { date: string } & Record<string, number | string | null>;
 
 export type ChartSeries = {
   id: string;
   name: string;
   colorVar: string;
+  /** O valor no resgate, no modo e na métrica do gráfico. */
+  final: number;
+  /** O dia do resgate, para marcar o ponto na linha. */
+  redemption: string;
 };
 
 export type ChartData = {
   points: ChartPoint[];
   series: ChartSeries[];
-  intervalStart: Date | null;
-  intervalEnd: Date | null;
 };
 
 type TransformInput = {
@@ -28,70 +31,59 @@ type TransformInput = {
   metric: Metric;
 };
 
-export function toChartData({
-  assets,
-  cdi,
-  mode,
-  metric,
-}: TransformInput): ChartData {
-  if (assets.length === 0) {
-    return { points: [], series: [], intervalStart: null, intervalEnd: null };
-  }
+// Pontos o bastante para os degraus do IR aparecerem, sem pesar em prazos longos
+const MAX_POINTS = 400;
 
-  const interval = getCommonInterval(assets);
-  const series = buildSeries(assets);
-
-  if (!interval) {
-    return { points: [], series, intervalStart: null, intervalEnd: null };
-  }
-
-  const steps = monthlySteps(interval.start, interval.end);
-  const points = steps.map((date) => {
-    const point: ChartPoint = { date: formatISO(date, { representation: "date" }) };
-    for (const asset of assets) {
-      const raw = computeAssetValueAt(asset, cdi, date, mode);
-      const principal = asset.amountCents / 100;
-      point[asset.id] = metric === "yield" ? raw - principal : raw;
-    }
-    return point;
-  });
-
-  return {
-    points,
-    series,
-    intervalStart: interval.start,
-    intervalEnd: interval.end,
-  };
+function iso(date: Date): string {
+  return formatISO(date, { representation: "date" });
 }
 
-function buildSeries(assets: AssetWithId[]): ChartSeries[] {
-  return assets.map((asset, i) => ({
+/**
+ * Do primeiro dia de aplicação ao último resgate entre os ativos. Cada linha começa na
+ * aplicação do ativo e, depois do resgate, fica parada no valor resgatado, para dar para
+ * comparar ativos com prazos diferentes no mesmo gráfico.
+ */
+export function toChartData({ assets, cdi, mode, metric }: TransformInput): ChartData {
+  if (assets.length === 0) return { points: [], series: [] };
+
+  const valueAt = (asset: AssetWithId, date: Date) => {
+    const raw = computeAssetValueAt(asset, cdi, date, mode);
+    return metric === "yield" ? raw - asset.amountCents / 100 : raw;
+  };
+
+  const series = assets.map((asset, index) => ({
     id: asset.id,
     name: asset.name,
-    colorVar: pickColor(i),
+    colorVar: pickColor(index),
+    final: valueAt(asset, asset.redemptionDate),
+    redemption: iso(asset.redemptionDate),
   }));
-}
 
-function getCommonInterval(
-  assets: AssetWithId[],
-): { start: Date; end: Date } | null {
-  const start = new Date(
-    Math.max(...assets.map((a) => a.applicationDate.getTime())),
-  );
-  const end = new Date(
-    Math.min(...assets.map((a) => a.redemptionDate.getTime())),
-  );
-  if (!isBefore(start, end)) return null;
-  return { start, end };
-}
+  const start = startOfDay(new Date(Math.min(...assets.map((a) => a.applicationDate.getTime()))));
+  const end = startOfDay(new Date(Math.max(...assets.map((a) => a.redemptionDate.getTime()))));
+  const span = Math.max(0, differenceInCalendarDays(end, start));
+  const step = Math.max(1, Math.ceil(span / MAX_POINTS));
 
-function monthlySteps(start: Date, end: Date): Date[] {
-  const steps: Date[] = [start];
-  let cursor = addMonths(start, 1);
-  while (isBefore(cursor, end)) {
-    steps.push(cursor);
-    cursor = addMonths(cursor, 1);
+  // A amostragem regular, mais as datas de aplicação e resgate de cada ativo
+  const days = new Set<number>();
+  for (let offset = 0; offset <= span; offset += step) days.add(offset);
+  days.add(span);
+  for (const asset of assets) {
+    days.add(differenceInCalendarDays(asset.applicationDate, start));
+    days.add(differenceInCalendarDays(asset.redemptionDate, start));
   }
-  if (!isEqual(steps[steps.length - 1], end)) steps.push(end);
-  return steps;
+
+  const points = [...days]
+    .sort((a, b) => a - b)
+    .map((offset) => {
+      const date = addDays(start, offset);
+      const point: ChartPoint = { date: iso(date) };
+      for (const asset of assets) {
+        point[asset.id] =
+          differenceInCalendarDays(date, asset.applicationDate) < 0 ? null : valueAt(asset, date);
+      }
+      return point;
+    });
+
+  return { points, series };
 }

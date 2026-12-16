@@ -4,9 +4,14 @@ import { formatChartCurrency, formatTooltipDate } from "./chart-config";
 export function CustomTooltip(
   props: React.ComponentProps<typeof ChartTooltipContent>,
 ) {
+  // Sem os ativos que ainda não foram aplicados no dia, do maior valor para o menor
+  const payload = props.payload
+    ?.filter((item) => typeof item.value === "number")
+    .sort((a, b) => Number(b.value) - Number(a.value));
   return (
     <ChartTooltipContent
       {...props}
+      payload={payload}
       labelFormatter={(value) =>
         typeof value === "string" ? formatTooltipDate(value) : String(value)
       }
