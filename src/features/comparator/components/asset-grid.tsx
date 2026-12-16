@@ -5,7 +5,9 @@ import { AssetCard } from "@/features/comparator/components/asset-card";
 import { AddAssetCard } from "@/features/comparator/components/add-asset-card";
 import { AssetFormDialog } from "@/features/comparator/components/asset-form-dialog";
 import { useAssetsStore } from "@/features/comparator/hooks/use-assets-store";
-import { useGlobalAmountCents, useGlobalApplicationDate } from "@/hooks/use-settings-store";
+import { useEffectiveAssets } from "@/features/comparator/hooks/use-effective-assets";
+import { computeAsset } from "@/features/comparator/lib/calculations";
+import { useCdi } from "@/hooks/use-settings-store";
 import type { Asset, AssetWithId } from "@/features/comparator/schemas/asset-schema";
 
 export function AssetGrid() {
@@ -20,16 +22,15 @@ export function AssetGrid() {
   const [open, setOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState<AssetWithId | undefined>(undefined);
 
-  const globalAmountCents = useGlobalAmountCents();
-  const globalApplicationDate = useGlobalApplicationDate();
-
-  function applyGlobals(asset: AssetWithId): AssetWithId {
-    return {
-      ...asset,
-      ...(globalAmountCents !== null && { amountCents: globalAmountCents }),
-      ...(globalApplicationDate !== null && { applicationDate: globalApplicationDate }),
-    };
-  }
+  const effective = useEffectiveAssets();
+  const cdi = useCdi();
+  // Com dois ou mais ativos, destaca o de maior rentabilidade líquida ao ano
+  const rates = effective.map((asset) => computeAsset(asset, cdi).netYearlyRate);
+  const bestRate = Math.max(...rates);
+  const bestId =
+    effective.length >= 2 && rates.filter((rate) => rate === bestRate).length === 1
+      ? effective[rates.indexOf(bestRate)].id
+      : null;
 
   function handleSubmit(asset: Asset) {
     if (selectedAsset) {
@@ -55,9 +56,15 @@ export function AssetGrid() {
 
   return (
     <>
-      <div className="grid auto-rows-fr gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {assets.map((asset) => (
-          <AssetCard key={asset.id} asset={applyGlobals(asset)} onEdit={() => handleEdit(asset)} onDelete={handleDelete} />
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {assets.map((asset, index) => (
+          <AssetCard
+            key={asset.id}
+            asset={effective[index]}
+            best={asset.id === bestId}
+            onEdit={() => handleEdit(asset)}
+            onDelete={handleDelete}
+          />
         ))}
         <AddAssetCard onClick={() => setOpen(true)} />
       </div>
