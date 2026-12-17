@@ -19,7 +19,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCdi } from "@/hooks/use-settings-store";
 import { toDate, today } from "@/lib/business-days";
 import { formatCurrency, formatDate, formatPercentNumber } from "@/lib/format";
@@ -30,6 +29,7 @@ import {
   CountField,
   DateField,
   InvestmentFields,
+  ModeSwitch,
   MoneyField,
   PercentField,
 } from "@/features/installments/components/fields";
@@ -56,6 +56,11 @@ import {
   parseInvestment,
   parsePositive,
 } from "@/features/installments/lib/parse-input";
+
+const BANK_MODES: { value: BankMode; label: string; title: string }[] = [
+  { value: "rate", label: "% a.m.", title: "Informar a taxa ao mês do banco" },
+  { value: "amount", label: "R$", title: "Informar o desconto em R$ para adiantar tudo" },
+];
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -285,6 +290,14 @@ export function AdvanceTab() {
     set({ chosen: next });
   };
 
+  const bankSwitch = (
+    <ModeSwitch
+      value={input.bankMode}
+      options={BANK_MODES}
+      onChange={(mode) => set({ bankMode: mode, bankValue: "" })}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -317,40 +330,27 @@ export function AdvanceTab() {
               onChange={(value) => set({ nextDue: value })}
               error={dueError}
             />
-            <div className="flex flex-col gap-2">
-              <Tabs
-                value={input.bankMode}
-                onValueChange={(mode) => set({ bankMode: mode as BankMode, bankValue: "" })}
-              >
-                <TabsList className="h-7">
-                  <TabsTrigger value="rate" className="text-xs">
-                    Taxa ao mês
-                  </TabsTrigger>
-                  <TabsTrigger value="amount" className="text-xs">
-                    Desconto em R$
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-              {input.bankMode === "rate" ? (
-                <PercentField
-                  id="advance-bank"
-                  label="Desconto do banco"
-                  hint={bankRateHint}
-                  unit="% a.m."
-                  value={input.bankValue}
-                  onChange={(value) => set({ bankValue: value })}
-                />
-              ) : (
-                <MoneyField
-                  id="advance-bank"
-                  label="Desconto para adiantar tudo"
-                  hint={bankAmountHint}
-                  value={input.bankValue}
-                  onChange={(value) => set({ bankValue: value })}
-                  error={bankError}
-                />
-              )}
-            </div>
+            {input.bankMode === "rate" ? (
+              <PercentField
+                id="advance-bank"
+                label="Desconto do banco"
+                hint={bankRateHint}
+                unit="% a.m."
+                value={input.bankValue}
+                onChange={(value) => set({ bankValue: value })}
+                action={bankSwitch}
+              />
+            ) : (
+              <MoneyField
+                id="advance-bank"
+                label="Desconto do banco"
+                hint={bankAmountHint}
+                value={input.bankValue}
+                onChange={(value) => set({ bankValue: value })}
+                error={bankError}
+                action={bankSwitch}
+              />
+            )}
           </div>
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium">
