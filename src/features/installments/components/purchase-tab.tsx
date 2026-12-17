@@ -11,14 +11,13 @@ import {
 import { formatCurrency, formatDate, formatPercent, formatPercentNumber } from "@/lib/format";
 import { toDate, today } from "@/lib/business-days";
 import { useCdi } from "@/hooks/use-settings-store";
-import { parseLocaleNumber } from "@/lib/parse";
 import { BreakEvenChart } from "@/features/installments/components/break-even-chart";
 import {
+  CashDiscountField,
   CountField,
   DateField,
   InvestmentFields,
   MoneyField,
-  PercentField,
 } from "@/features/installments/components/fields";
 import { RemainingChart } from "@/features/installments/components/remaining-chart";
 import { Metric, VerdictCard } from "@/features/installments/components/verdict-card";
@@ -33,6 +32,8 @@ import {
   scheduleHint,
 } from "@/features/installments/lib/hints";
 import {
+  discountNote,
+  parseCashDiscount,
   parseCount,
   parseDue,
   parseInvestment,
@@ -207,11 +208,11 @@ export function PurchaseTab() {
   const installments = parseCount(input.installments);
   const firstDue = parseDue(input.firstDue);
   const terms = parseInvestment(input.investment);
-  const discountValue = input.discount.trim() ? parseLocaleNumber(input.discount) : null;
-  const discountError =
-    discountValue !== null && (discountValue <= 0 || discountValue >= 100)
-      ? "Entre 0 e 100%."
-      : null;
+  const { value: discountValue, error: discountError } = parseCashDiscount(
+    input.discount,
+    input.discountMode,
+    amount,
+  );
   const start = today();
   const dueError = firstDue !== null && firstDue < start ? "Não pode ser antes de hoje." : null;
 
@@ -249,13 +250,14 @@ export function PurchaseTab() {
               onChange={(value) => setPurchase({ firstDue: value })}
               error={dueError}
             />
-            <PercentField
+            <CashDiscountField
               id="purchase-discount"
-              label="Desconto à vista"
               optional
+              mode={input.discountMode}
               value={input.discount}
-              onChange={(value) => setPurchase({ discount: value })}
+              onChange={setPurchase}
               error={discountError}
+              note={discountNote(input.discountMode, discountValue, amount)}
             />
           </div>
           <div className="flex flex-col gap-2">

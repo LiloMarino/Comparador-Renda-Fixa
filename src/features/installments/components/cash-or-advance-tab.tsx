@@ -10,9 +10,9 @@ import {
 } from "@/components/ui/table";
 import { toDate } from "@/lib/business-days";
 import { formatCurrency, formatDate, formatPercent, formatPercentNumber } from "@/lib/format";
-import { parseLocaleNumber } from "@/lib/parse";
 import { cn } from "@/lib/utils";
 import {
+  CashDiscountField,
   CountField,
   DateField,
   MoneyField,
@@ -22,7 +22,13 @@ import { Metric, VerdictCard } from "@/features/installments/components/verdict-
 import { useInstallmentsStore } from "@/features/installments/hooks/use-installments-store";
 import { cashOrAdvance, type CashOrAdvance } from "@/features/installments/lib/early-payment";
 import { bankRateHint, cashBreakEvenHint } from "@/features/installments/lib/hints";
-import { parseCount, parseDue, parsePositive } from "@/features/installments/lib/parse-input";
+import {
+  discountNote,
+  parseCashDiscount,
+  parseCount,
+  parseDue,
+  parsePositive,
+} from "@/features/installments/lib/parse-input";
 
 function Verdict({ result, discount, count }: { result: CashOrAdvance; discount: number; count: number }) {
   const breakEven = formatPercent(result.breakEvenDiscount);
@@ -155,8 +161,12 @@ export function CashOrAdvanceTab() {
   const price = parsePositive(input.price);
   const count = parseCount(input.installments);
   const firstDue = parseDue(input.firstDue);
-  const discount = parseLocaleNumber(input.discount);
-  const discountError = input.discount && (discount <= 0 || discount >= 100) ? "Entre 0 e 100%." : null;
+  const { value: discountValue, error: discountError } = parseCashDiscount(
+    input.discount,
+    input.discountMode,
+    price,
+  );
+  const discount = discountValue ?? 0;
   const bankRate = parsePositive(input.bankRate);
 
   const result =
@@ -193,12 +203,13 @@ export function CashOrAdvanceTab() {
             value={input.firstDue}
             onChange={(value) => set({ firstDue: value })}
           />
-          <PercentField
+          <CashDiscountField
             id="cash-discount"
-            label="Desconto à vista"
+            mode={input.discountMode}
             value={input.discount}
-            onChange={(value) => set({ discount: value })}
+            onChange={set}
             error={discountError}
+            note={discountNote(input.discountMode, discountValue, price)}
           />
           <PercentField
             id="cash-bank-rate"

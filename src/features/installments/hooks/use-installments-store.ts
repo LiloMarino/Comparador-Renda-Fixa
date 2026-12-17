@@ -9,11 +9,16 @@ export type InvestmentInput = {
   rate: string;
 };
 
+/** Como o desconto à vista foi informado: em % ou pelo preço à vista em R$. Ausente em
+ * dados salvos antes da opção, que valem como %. */
+export type DiscountMode = "percent" | "price";
+
 export type PurchaseInput = {
   price: string;
   installments: string;
   firstDue: string;
   discount: string;
+  discountMode?: DiscountMode;
   investment: InvestmentInput;
 };
 
@@ -22,6 +27,7 @@ export type CashOrAdvanceInput = {
   installments: string;
   firstDue: string;
   discount: string;
+  discountMode?: DiscountMode;
   bankRate: string;
 };
 

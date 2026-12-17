@@ -12,7 +12,11 @@ import {
 import { INVESTMENT_TYPES, type InvestmentType, type YieldType } from "@/lib/enum";
 import { maskCurrency, maskOnlyNumbers, maskPercent } from "@/lib/mask";
 import { cn } from "@/lib/utils";
-import type { InvestmentInput } from "@/features/installments/hooks/use-installments-store";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type {
+  DiscountMode,
+  InvestmentInput,
+} from "@/features/installments/hooks/use-installments-store";
 import { nextMonthIso } from "@/features/installments/lib/parse-input";
 
 type FieldShellProps = {
@@ -21,19 +25,69 @@ type FieldShellProps = {
   hint?: string;
   optional?: boolean;
   error?: string | null;
+  /** Fica na linha do rótulo, à direita, como um seletor de modo. */
+  action?: ReactNode;
+  /** Linha de apoio embaixo do campo, escondida quando há erro. */
+  note?: string | null;
   children: ReactNode;
 };
 
-function FieldShell({ id, label, hint, optional, error, children }: FieldShellProps) {
+function FieldShell({ id, label, hint, optional, error, action, note, children }: FieldShellProps) {
+  const fieldLabel = (
+    <FieldLabel htmlFor={id}>
+      {hint ? <Hint hint={hint}>{label}</Hint> : label}
+      {optional && <span className="text-muted-foreground font-normal">opcional</span>}
+    </FieldLabel>
+  );
   return (
     <Field data-invalid={Boolean(error)}>
-      <FieldLabel htmlFor={id}>
-        {hint ? <Hint hint={hint}>{label}</Hint> : label}
-        {optional && <span className="text-muted-foreground font-normal">opcional</span>}
-      </FieldLabel>
+      {action ? (
+        <div className="flex items-center justify-between gap-2">
+          {fieldLabel}
+          {action}
+        </div>
+      ) : (
+        fieldLabel
+      )}
       {children}
-      {error && <FieldError>{error}</FieldError>}
+      {error ? (
+        <FieldError>{error}</FieldError>
+      ) : (
+        note && <p className="text-muted-foreground text-xs">{note}</p>
+      )}
     </Field>
+  );
+}
+
+/**
+ * Seletor compacto para a linha do rótulo. A margem negativa mantém a linha com a mesma
+ * altura dos rótulos vizinhos, para os campos da grade ficarem alinhados.
+ */
+export function ModeSwitch<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: { value: T; label: string; title: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <Tabs value={value} onValueChange={(next) => onChange(next as T)} className="-my-1.5">
+      <TabsList className="h-7 p-0.5">
+        {options.map((option) => (
+          <TabsTrigger
+            key={option.value}
+            value={option.value}
+            title={option.title}
+            aria-label={option.title}
+            className="h-6 px-2 text-xs"
+          >
+            {option.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -218,5 +272,62 @@ export function InvestmentFields({
         error={rateError}
       />
     </div>
+  );
+}
+
+const DISCOUNT_MODES: { value: DiscountMode; label: string; title: string }[] = [
+  { value: "percent", label: "%", title: "Informar o desconto em %" },
+  { value: "price", label: "R$", title: "Informar o preço à vista em R$" },
+];
+
+/**
+ * O desconto à vista em % ou pelo preço à vista em R$, com o seletor na linha do rótulo.
+ * Trocar o modo limpa o campo.
+ */
+export function CashDiscountField({
+  id,
+  mode = "percent",
+  value,
+  onChange,
+  optional,
+  error,
+  note,
+}: {
+  id: string;
+  mode?: DiscountMode;
+  value: string;
+  onChange: (patch: { discount: string; discountMode?: DiscountMode }) => void;
+  optional?: boolean;
+  error?: string | null;
+  /** O outro lado da conta, como "Desconto de 5,00%". */
+  note?: string | null;
+}) {
+  const shell = {
+    id,
+    optional,
+    error,
+    note,
+    action: (
+      <ModeSwitch
+        value={mode}
+        options={DISCOUNT_MODES}
+        onChange={(next) => onChange({ discount: "", discountMode: next })}
+      />
+    ),
+  };
+  return mode === "price" ? (
+    <MoneyField
+      {...shell}
+      label="Preço à vista"
+      value={value}
+      onChange={(text) => onChange({ discount: text })}
+    />
+  ) : (
+    <PercentField
+      {...shell}
+      label="Desconto à vista"
+      value={value}
+      onChange={(text) => onChange({ discount: text })}
+    />
   );
 }
