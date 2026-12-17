@@ -66,7 +66,9 @@ function UnitInput({
       <Input
         id={id}
         inputMode="decimal"
-        className="pr-14 text-right tabular-nums"
+        className="text-right tabular-nums"
+        // Espaço da unidade à direita, pelo tamanho dela, para o número nunca ficar por baixo
+        style={{ paddingRight: `calc(${unit.length}ch + 1.25rem)` }}
         value={value}
         placeholder={placeholder}
         aria-invalid={invalid}
